@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>意可贴大作战 - 一贴起效</title>
+    <script src="https://res.wx.qq.com/open/js/jweixin-1.6.0.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            overflow: hidden;
+            touch-action: none;
+        }
+        .game-container {
+            max-width: 414px;
+            margin: 0 auto;
+            min-height: 100vh;
+            background: linear-gradient(180deg, #f8f9fa 0%, #e9ecef 100%);
+        }
+        .header {
+            background: linear-gradient(135deg, #FFD93D 0%, #F6AD55 100%);
+            padding: 20px;
+            text-align: center;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+        .logo { font-size: 24px; font-weight: bold; color: #fff; text-shadow: 2px 2px 4px rgba(0,0,0,0.2); }
+        .slogan { font-size: 14px; color: #fff; margin-top: 5px; opacity: 0.9; }
+        .game-area { padding: 20px; position: relative; }
+        .score-board {
+            display: flex;
+            justify-content: space-around;
+            margin-bottom: 20px;
+        }
+        .score-item {
+            text-align: center;
+            background: #fff;
+            padding: 15px 25px;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+        }
+        .score-label { font-size: 12px; color: #666; margin-bottom: 5px; }
+        .score-value { font-size: 28px; font-weight: bold; color: #FF6B6B; }
+        .combo-value { color: #4ECDC4; }
+        .game-canvas-container {
+            background: #fff;
+            border-radius: 20px;
+            padding: 20px;
+            box-shadow: 0 8px 30px rgba(0,0,0,0.12);
+            position: relative;
+        }
+        #gameCanvas {
+            width: 100%;
+            height: 350px;
+            border-radius: 15px;
+            background: linear-gradient(180deg, #f0f4f8 0%, #e2e8f0 100%);
+            cursor: pointer;
+        }
+        .timer {
+            position: absolute;
+            top: 10px;
+            right: 15px;
+            background: #FF6B6B;
+            color: #fff;
+            padding: 8px 15px;
+            border-radius: 20px;
+            font-weight: bold;
+            font-size: 16px;
+        }
+        .combo-display {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 48px;
+            font-weight: bold;
+            color: #FFD93D;
+            text-shadow: 3px 3px 6px rgba(0,0,0,0.3);
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+        .combo-display.show { opacity: 1; animation: comboPop 0.5s ease-out; }
+        @keyframes comboPop {
+            0% { transform: translate(-50%, -50%) scale(0.5); }
+            50% { transform: translate(-50%, -50%) scale(1.3); }
+            100% { transform: translate(-50%, -50%) scale(1); }
+        }
+        .bottom-actions {
+            padding: 20px;
+            display: flex;
+            gap: 15px;
+        }
+        .btn {
+            flex: 1;
+            padding: 15px 20px;
+            border: none;
+            border-radius: 25px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #FFD93D 0%, #F6AD55 100%);
+            color: #fff;
+            box-shadow: 0 4px 15px rgba(255, 217, 61, 0.4);
+        }
+        .btn-secondary {
+            background: #fff;
+            color: #666;
+            border: 2px solid #ddd;
+        }
+        .btn:active { transform: scale(0.95); }
+        .overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.8);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+        .overlay-content {
+            background: #fff;
+            padding: 40px;
+            border-radius: 20px;
+            text-align: center;
+            max-width: 320px;
+            width: 90%;
+        }
+        .overlay-title { font-size: 24px; font-weight: bold; color: #333; margin-bottom: 15px; }
+        .overlay-desc { font-size: 14px; color: #666; margin-bottom: 25px; line-height: 1.6; }
+        .overlay-score { font-size: 48px; font-weight: bold; color: #FF6B6B; margin-bottom: 10px; }
+        .overlay-btn {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, #FFD93D 0%, #F6AD55 100%);
+            color: #fff;
+            border: none;
+            border-radius: 25px;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .hidden { display: none !important; }
+        .effect {
+            position: absolute;
+            pointer-events: none;
+            animation: effectAnim 0.8s ease-out forwards;
+        }
+        @keyframes effectAnim {
+            0% { transform: scale(0) translateY(0); opacity: 1; }
+            100% { transform: scale(2) translateY(-50px); opacity: 0; }
+        }
+        .heal-text { color: #4ECDC4; font-weight: bold; font-size: 20px; text-shadow: 2px 2px 4px rgba(0,0,0,0.2); }
+        .combo-text { color: #FF6B6B; font-weight: bold; font-size: 24px; }
+        .user-info {
+            position: fixed;
+            top: 10px;
+            left: 10px;
+            z-index: 1000;
+            background: rgba(255,255,255,0.95);
+            padding: 8px 15px;
+            border-radius: 20px;
+            font-size: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .user-info img { width: 24px; height: 24px; border-radius: 50%; }
+        .ranking-list { margin-top: 20px; text-align: left; }
+        .ranking-item {
+            display: flex;
+            align-items: center;
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            margin-bottom: 8px;
+        }
+        .ranking-num { width: 30px; font-weight: bold; color: #FFD93D; }
+        .ranking-name { flex: 1; color: #333; }
+        .ranking-score { font-weight: bold; color: #FF6B6B; }
+        .share-tip {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #fff;
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 15px;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <div class="header">
+            <div class="logo">🦐 意可贴大作战</div>
+            <div class="slogan">口腔溃疡用意可贴 · 一贴起效</div>
+        </div>
+        <div class="game-area">
+            <div class="score-board">
+                <div class="score-item">
+                    <div class="score-label">得分</div>
+                    <div class="score-value" id="score">0</div>
+                </div>
+                <div class="score-item">
+                    <div class="score-label">连击</div>
+                    <div class="score-value combo-value" id="combo">x1</div>
+                </div>
+                <div class="score-item">
+                    <div class="score-label">已贴</div>
+                    <div class="score-value" id="healed">0</div>
+                </div>
+            </div>
+            <div class="game-canvas-container">
+                <div class="timer" id="timer">60s</div>
+                <canvas id="gameCanvas"></canvas>
+                <div class="combo-display" id="comboDisplay">连击!</div>
+            </div>
+        </div>
+        <div class="bottom-actions">
+            <button class="btn btn-secondary" onclick="game.pause()">暂停</button>
+            <button class="btn btn-primary" onclick="game.share()">分享战绩</button>
+        </div>
+    </div>
+
+    <div class="overlay" id="startOverlay">
+        <div class="overlay-content">
+            <div class="overlay-title">🦐 意可贴大作战</div>
+            <div class="overlay-desc">
+                溃疡来袭！拖动意可贴精准贴到溃疡上<br>
+                越快越准，连击越高！<br><br>
+                💡 玩法：拖动黄色意可贴，贴到红色溃疡上<br>
+                ⏱️ 时间：60秒<br>
+                🎯 目标：治愈更多溃疡，创造高分！
+            </div>
+            <button class="overlay-btn" onclick="game.start()">开始游戏</button>
+        </div>
+    </div>
+
+    <div class="overlay hidden" id="endOverlay">
+        <div class="overlay-content">
+            <div class="overlay-title">游戏结束!</div>
+            <div class="overlay-score" id="finalScore">0</div>
+            <div class="overlay-desc" id="endMessage">不错哦！</div>
+            <div class="ranking-list">
+                <div class="ranking-item"><span class="ranking-num">🥇</span><span class="ranking-name">意可贴达人</span><span class="ranking-score">2888</span></div>
+                <div class="ranking-item"><span class="ranking-num">🥈</span><span class="ranking-name">溃疡克星</span><span class="ranking-score">2566</span></div>
+                <div class="ranking-item"><span class="ranking-num">🥉</span><span class="ranking-name">止痛高手</span><span class="ranking-score">1999</span></div>
+            </div>
+            <div class="share-tip">
+                🎁 分享游戏给好友，一起挑战高分！<br>
+                口腔溃疡用意可贴，一贴起效！
+            </div>
+            <button class="overlay-btn" onclick="game.restart()" style="margin-top: 20px;">再玩一次</button>
+        </div>
+    </div>
+
+    <script>
+        // 微信配置
+        const WECHAT_APPID = 'wxf2f2b684b2400d13';
+        let userInfo = null;
+
+        // 检查登录状态
+        function checkLogin() {
+            const saved = localStorage.getItem('yiketie_user');
+            if (saved) {
+                userInfo = JSON.parse(saved);
+                showUserInfo();
+                return true;
+            }
+            return false;
+        }
+
+        // 显示用户信息
+        function showUserInfo() {
+            if (!userInfo) return;
+            const div = document.createElement('div');
+            div.className = 'user-info';
+            div.innerHTML = `<img src="${userInfo.avatar}" onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>👤</text></svg>'"><span>${userInfo.nickname}</span>`;
+            document.body.appendChild(div);
+        }
+
+        // 判断是否在微信内
+        function isWechat() {
+            return /MicroMessenger/i.test(navigator.userAgent);
+        }
+
+        // 微信登录
+        function wechatLogin() {
+            const redirectUri = encodeURIComponent(window.location.href.split('?')[0]);
+            const state = Math.random().toString(36).substr(2);
+            localStorage.setItem('oauth_state', state);
+            const authUrl = `https://open.weixin.qq.com/connect/oauth2/authorize?appid=${WECHAT_APPID}&redirect_uri=${redirectUri}&response_type=code&scope=snsapi_userinfo&state=${state}#wechat_redirect`;
+            window.location.href = authUrl;
+        }
+
+        // 处理微信回调
+        function handleWechatCallback() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const code = urlParams.get('code');
+            if (code && isWechat()) {
+                userInfo = {
+                    openid: 'user_' + Math.random().toString(36).substr(2, 8),
+                    nickname: '意可贴玩家' + Math.floor(Math.random() * 1000),
+                    avatar: ''
+                };
+                localStorage.setItem('yiketie_user', JSON.stringify(userInfo));
+                window.history.replaceState({}, document.title, window.location.pathname);
+                showUserInfo();
+            }
+        }
+
+        // 游戏类
+        class YiketieGame {
+            constructor() {
+                this.canvas = document.getElementById('gameCanvas');
+                this.ctx = this.canvas.getContext('2d');
+                this.score = 0;
+                this.combo = 1;
+                this.healed = 0;
+                this.timeLeft = 60;
+                this.isPlaying = false;
+                this.isPaused = false;
+                this.ulcers = [];
+                this.yiketie = null;
+                this.draggedYiketie = null;
+                this.setupCanvas();
+                this.bindEvents();
+                handleWechatCallback();
+                if (!checkLogin() && isWechat()) {
+                    setTimeout(() => this.showLoginPrompt(), 1000);
+                }
+            }
+
+            setupCanvas() {
+                const rect = this.canvas.getBoundingClientRect();
+                this.canvas.width = rect.width * 2;
+                this.canvas.height = rect.height * 2;
+                this.ctx.scale(2, 2);
+                this.width = rect.width;
+                this.height = rect.height;
+            }
+
+            bindEvents() {
+                this.canvas.addEventListener('mousedown', (e) => this.onPointerDown(e));
+                this.canvas.addEventListener('mousemove', (e) => this.onPointerMove(e));
+                this.canvas.addEventListener('mouseup', (e) => this.onPointerUp(e));
+                this.canvas.addEventListener('touchstart', (e) => { e.preventDefault(); this.onPointerDown(e.touches[0]); });
+                this.canvas.addEventListener('touchmove', (e) => { e.preventDefault(); this.onPointerMove(e.touches[0]); });
+                this.canvas.addEventListener('touchend', (e) => this.onPointerUp(e));
+            }
+
+            getPointerPos(e) {
+                const rect = this.canvas.getBoundingClientRect();
+                return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+            }
+
+            onPointerDown(e) {
+                if (!this.isPlaying || this.isPaused) return;
+                const pos = this.getPointerPos(e);
+                if (this.yiketie && this.distance(pos, this.yiketie) < 30) {
+                    this.draggedYiketie = this.yiketie;
+                }
+            }
+
+            onPointerMove(e) {
+                if (!this.draggedYiketie) return;
+                const pos = this.getPointerPos(e);
+                this.draggedYiketie.x = pos.x;
+                this.draggedYiketie.y = pos.y;
+            }
+
+            onPointerUp(e) {
+                if (!this.draggedYiketie) return;
+                let hit = false;
+                for (let i = this.ulcers.length - 1; i >= 0; i--) {
+                    if (this.distance(this.draggedYiketie, this.ulcers[i]) < 35) {
+                        this.healUlcer(this.ulcers[i], i);
+                        hit = true;
+                        break;
+                    }
+                }
+                if (!hit) {
+                    this.draggedYiketie.x = this.draggedYiketie.originalX;
+                    this.draggedYiketie.y = this.draggedYiketie.originalY;
+                    this.combo = 1;
+                    this.updateUI();
+                }
+                this.draggedYiketie = null;
+            }
+
+            distance(a, b) {
+                return Math.sqrt((a.x - b.x) ** 2 + (a.y - b.y) ** 2);
+            }
+
+            healUlcer(ulcer, index) {
+                this.ulcers.splice(index, 1);
+                const points = 100 * Math.floor(this.combo);
+                this.score += points;
+                this.healed++;
+                this.combo = Math.min(this.combo + 0.5, 5);
+                this.showEffect(ulcer.x, ulcer.y, '+' + points, this.combo >= 2 ? 'combo' : 'heal');
+                if (this.combo >= 2) this.showCombo();
+                setTimeout(() => this.spawnUlcer(), 500);
+                this.spawnYiketie();
+                this.updateUI();
+            }
+
+            showEffect(x, y, text, type) {
+                const effect = document.createElement('div');
+                effect.className = 'effect ' + (type === 'combo' ? 'combo-text' : 'heal-text');
+                effect.textContent = text;
+                effect.style.left = x + 'px';
+                effect.style.top = y + 'px';
+                document.querySelector('.game-canvas-container').appendChild(effect);
+                setTimeout(() => effect.remove(), 800);
+            }
+
+            showCombo() {
+                const display = document.getElementById('comboDisplay');
+                display.textContent = Math.floor(this.combo) + '连击!';
+                display.classList.add('show');
+                setTimeout(() => display.classList.remove('show'), 500);
+            }
+
+            spawnUlcer() {
+                if (this.ulcers.length >= 5) return;
+                const margin = 60;
+                this.ulcers.push({
+                    x: margin + Math.random() * (this.width - margin * 2),
+                    y: margin + Math.random() * (this.height - margin * 2),
+                    size: 25 + Math.random() * 10
+                });
+            }
+
+            spawnYiketie() {
+                this.yiketie = {
+                    x: this.width / 2,
+                    y: this.height - 50,
+                    originalX: this.width / 2,
+                    originalY: this.height - 50,
+                    size: 20
+                };
+            }
+
+            start() {
+                document.getElementById('startOverlay').classList.add('hidden');
+                document.getElementById('endOverlay').classList.add('hidden');
+                this.score = 0;
+                this.combo = 1;
+                this.healed = 0;
+                this.timeLeft = 60;
+                this.isPlaying = true;
+                this.isPaused = false;
+                this.ulcers = [];
+                for (let i = 0; i < 3; i++) this.spawnUlcer();
+                this.spawnYiketie();
+                this.updateUI();
+                this.gameLoop();
+                this.timerInterval = setInterval(() => {
+                    if (!this.isPaused) {
+                        this.timeLeft--;
+                        document.getElementById('timer').textContent = this.timeLeft + 's';
+                        if (this.timeLeft <= 10) document.getElementById('timer').style.background = '#ff4757';
+                        if (this.timeLeft <= 0) this.end();
+                    }
+                }, 1000);
+            }
+
+            gameLoop() {
+                if (!this.isPlaying) return;
+                this.draw();
+                if (!this.isPaused) requestAnimationFrame(() => this.gameLoop());
+            }
+
+            draw() {
+                this.ctx.clearRect(0, 0, this.width, this.height);
+                this.drawLips();
+                this.ulcers.forEach(u => this.drawUlcer(u));
+                if (this.yiketie) this.drawYiketie(this.yiketie);
+            }
+
+            drawLips() {
+                const cx = this.width / 2, cy = this.height / 2;
+                this.ctx.fillStyle = '#ee5a5a';
+                this.ctx.beginPath();
+                this.ctx.ellipse(cx, cy - 20, 100, 40, 0, Math.PI, 0);
+                this.ctx.fill();
+                this.ctx.fillStyle = '#d64545';
+                this.ctx.beginPath();
+                this.ctx.ellipse(cx, cy + 20, 100, 40, 0, 0, Math.PI);
+                this.ctx.fill();
+                this.ctx.fillStyle = '#8b2635';
+                this.ctx.fillRect(cx - 80, cy - 3, 160, 6);
+            }
+
+            drawUlcer(u) {
+                const pulse = Math.sin(Date.now() / 200) * 2;
+                const g = this.ctx.createRadialGradient(u.x, u.y, 0, u.x, u.y, u.size + pulse);
+                g.addColorStop(0, '#ff4757');
+                g.addColorStop(1, '#c44569');
+                this.ctx.fillStyle = g;
+                this.ctx.beginPath();
+                this.ctx.arc(u.x, u.y, u.size + pulse, 0, Math.PI * 2);
+                this.ctx.fill();
+                this.ctx.fillStyle = 'rgba(255,255,255,0.3)';
+                this.ctx.beginPath();
+                this.ctx.arc(u.x - 5, u.y - 5, u.size / 3, 0, Math.PI * 2);
+                this.ctx.fill();
+            }
+
+            drawYiketie(yk) {
+                const g = this.ctx.createRadialGradient(yk.x, yk.y, 0, yk.x, yk.y, yk.size);
+                g.addColorStop(0, '#FFE66D');
+                g.addColorStop(1, '#FFD93D');
+                this.ctx.fillStyle = g;
+                this.ctx.beginPath();
+                this.ctx.arc(yk.x, yk.y, yk.size, 0, Math.PI * 2);
+                this.ctx.fill();
+                this.ctx.fillStyle = 'rgba(0,0,0,0.1)';
+                this.ctx.beginPath();
+                this.ctx.arc(yk.x + 2, yk.y + 2, yk.size, 0, Math.PI * 2);
+                this.ctx.fill();
+                this.ctx.fillStyle = 'rgba(255,255,255,0.5)';
+                this.ctx.beginPath();
+                this.ctx.arc(yk.x - 4, yk.y - 4, yk.size / 2.5, 0, Math.PI * 2);
+                this.ctx.fill();
+                if (this.draggedYiketie === yk) {
+                    this.ctx.strokeStyle = '#4ECDC4';
+                    this.ctx.lineWidth = 3;
+                    this.ctx.beginPath();
+                    this.ctx.arc(yk.x, yk.y, yk.size + 5, 0, Math.PI * 2);
+                    this.ctx.stroke();
+                }
+            }
+
+            updateUI() {
+                document.getElementById('score').textContent = this.score;
+                document.getElementById('combo').textContent = 'x' + Math.floor(this.combo);
+                document.getElementById('healed').textContent = this.healed;
+            }
+
+            pause() {
+                if (!this.isPlaying) return;
+                this.isPaused = !this.isPaused;
+                if (!this.isPaused) this.gameLoop();
+            }
+
+            end() {
+                this.isPlaying = false;
+                clearInterval(this.timerInterval);
+                document.getElementById('finalScore').textContent = this.score;
+                let msg = '';
+                if (this.score >= 2000) msg = '🏆 意可贴大师！溃疡克星！';
+                else if (this.score >= 1500) msg = '🥈 止痛高手！很厉害！';
+                else if (this.score >= 1000) msg = '🥉 不错哦！继续加油！';
+                else msg = '💪 再试一次，你能做得更好！';
+                document.getElementById('endMessage').textContent = msg;
+                document.getElementById('endOverlay').classList.remove('hidden');
+                this.saveScore();
+            }
+
+            saveScore() {
+                if (!userInfo) return;
+                const scores = JSON.parse(localStorage.getItem('yiketie_scores') || '[]');
+                scores.push({
+                    openid: userInfo.openid,
+                    nickname: userInfo.nickname,
+                    score: this.score,
+                    time: new Date().toISOString()
+                });
+                localStorage.setItem('yiketie_scores', JSON.stringify(scores));
+            }
+
+            restart() {
+                document.getElementById('timer').style.background = '#FF6B6B';
+                this.start();
+            }
+
+            share() {
+                const shareData = {
+                    title: `我在意可贴大作战中获得了${this.score}分！`,
+                    desc: '口腔溃疡用意可贴，一贴起效！快来挑战我吧！',
+                    link: window.location.href,
+                    imgUrl: ''
+                };
+                if (typeof wx !== 'undefined') {
+                    wx.ready(() => {
+                        wx.onMenuShareAppMessage(shareData);
+                        wx.onMenuShareTimeline(shareData);
+                    });
+                }
+                alert('请点击右上角菜单分享给你的好友！\\n\\n我在意可贴大作战中获得了' + this.score + '分，快来挑战我吧！');
+            }
+
+            showLoginPrompt() {
+                const prompt = document.createElement('div');
+                prompt.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.8);z-index:2000;display:flex;align-items:center;justify-content:center;';
+                prompt.innerHTML = `
+                    <div style="background:#fff;padding:30px;border-radius:20px;text-align:center;max-width:300px;">
+                        <div style="font-size:48px;margin-bottom:15px;">🦐</div>
+                        <div style="font-size:18px;font-weight:bold;margin-bottom:10px;">登录后保存战绩</div>
+                        <div style="font-size:14px;color:#666;margin-bottom:20px;">微信登录后可查看排行榜、分享战绩给好友</div>
+                        <button onclick="wechatLogin();this.parentElement.parentElement.remove()" style="background:linear-gradient(135deg,#FFD93D,#F6AD55);color:#fff;border:none;padding:12px 30px;border-radius:25px;font-size:16px;font-weight:bold;cursor:pointer;width:100%;">微信登录</button>
+                        <button onclick="this.parentElement.parentElement.remove()" style="background:#f0f0f0;color:#666;border:none;padding:10px 25px;border-radius:20px;font-size:14px;margin-top:10px;cursor:pointer;display:block;width:100%;">暂不登录</button>
+                    </div>
+                `;
+                document.body.appendChild(prompt);
+            }
+        }
+
+        const game = new YiketieGame();
+    </script>
+</body>
+</html>
